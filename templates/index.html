@@ -686,6 +686,32 @@
             border-radius: var(--radius-pill);
         }
 
+        .paste-field {
+            width: 100%;
+            max-width: 340px;
+            min-height: 38px;
+            padding: 8px 14px;
+            border-radius: var(--radius-pill);
+            border: 1px solid var(--border-hairline);
+            background: var(--bg-subtle);
+            color: var(--text-primary);
+            font-size: 12.5px;
+            text-align: center;
+            outline: none;
+            transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+            cursor: text;
+        }
+
+        .paste-field:focus {
+            border-color: var(--accent);
+            background: var(--bg-surface-solid);
+        }
+
+        .paste-field:empty::before {
+            content: attr(data-placeholder);
+            color: var(--text-tertiary);
+        }
+
         /* Loading Overlay */
         .loading-overlay {
             position: absolute;
@@ -1441,6 +1467,15 @@
                             Pegar imagen
                         </button>
                     </div>
+                    <div
+                        class="paste-field"
+                        id="mobile-paste-box"
+                        contenteditable="true"
+                        role="textbox"
+                        aria-label="Campo para pegar imagen o enlace"
+                        data-placeholder="En iPhone: toca aquí y elige Pegar"
+                        onclick="event.stopPropagation();"
+                    ></div>
                     <div class="format-pills">
                         <span class="pill">JPG</span>
                         <span class="pill">PNG</span>
@@ -1574,9 +1609,9 @@
                 simplify: 0.8,
                 max_colors: 24,
                 color_precision: 6,
-                layer_difference: 20,
+                layer_difference: 16,
                 mode: 'spline',
-                hierarchical: 'cutout',
+                hierarchical: 'stacked',
                 splice_threshold: 45
             },
             sketch: {
@@ -2005,9 +2040,17 @@
         });
 
         window.addEventListener('paste', (e) => {
-            if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+            const activeEl = document.activeElement;
+            const isMobilePasteBox = activeEl && activeEl.id === 'mobile-paste-box';
+            if (!isMobilePasteBox && ['INPUT', 'TEXTAREA'].includes(activeEl ? activeEl.tagName : '')) return;
             const cd = e.clipboardData;
             if (!cd) return;
+
+            if (isMobilePasteBox) {
+                e.preventDefault();
+                activeEl.innerHTML = '';
+                activeEl.blur();
+            }
 
             if (cd.files && cd.files.length > 0) {
                 const imgFile = Array.from(cd.files).find(f => f.type.startsWith('image/'));

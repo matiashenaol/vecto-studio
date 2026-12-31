@@ -96,9 +96,10 @@ def download_image_from_url(image_url, temp_dir, unique_id, max_bytes=10 * 1024 
     return out_path
 
 
-def preprocess_image(input_path, temp_dir, unique_id, max_dimension=1400,
+def preprocess_image(input_path, temp_dir, unique_id, max_dimension=1200,
                      colormode='color', sketch_cleanup=False, ink_threshold=165,
-                     contrast_boost=1.0, remove_white_bg=False, smooth_photo=True):
+                     contrast_boost=1.0, remove_white_bg=False, smooth_photo=True,
+                     max_colors=None):
     """
     Normalizes orientation (EXIF), caps max dimension for fast serverless execution,
     applies gentle edge-preserving smoothing for clean vector shapes (eliminating
@@ -153,8 +154,20 @@ def preprocess_image(input_path, temp_dir, unique_id, max_dimension=1400,
                 img = gray.convert('RGB')
         elif smooth_photo:
             # Edge-preserving median filter removes leather/fabric/JPEG micro-noise
-            # so vtracer produces cohesive, clean vector regions instead of thousands of specks
             img = img.filter(ImageFilter.MedianFilter(size=3))
+            # Clean color quantization keeps vector shapes cohesive and solid
+            if max_colors and 2 <= max_colors <= 64:
+                img = img.quantize(
+                    colors=max_colors,
+                    method=Image.Quantize.MEDIANCUT,
+                    dither=Image.Dither.NONE
+                ).convert('RGB')
+        elif max_colors and 2 <= max_colors <= 64 and colormode == 'color':
+            img = img.quantize(
+                colors=max_colors,
+                method=Image.Quantize.MEDIANCUT,
+                dither=Image.Dither.NONE
+            ).convert('RGB')
 
         # Save lossless PNG for vtracer input
         processed_path = os.path.join(temp_dir, f"{unique_id}_proc.png")
@@ -323,9 +336,9 @@ def vectorize():
     if colormode not in ('color', 'binary'):
         colormode = 'color'
 
-    hierarchical = request.form.get('hierarchical', 'cutout')
+    hierarchical = request.form.get('hierarchical', 'stacked')
     if hierarchical not in ('stacked', 'cutout'):
-        hierarchical = 'cutout'
+        hierarchical = 'stacked'
 
     mode = request.form.get('mode', 'spline')
     if mode not in ('spline', 'polygon', 'none'):
@@ -382,7 +395,8 @@ def vectorize():
             ink_threshold=ink_threshold,
             contrast_boost=contrast_boost,
             remove_white_bg=remove_white_bg,
-            smooth_photo=smooth_photo
+            smooth_photo=smooth_photo,
+            max_colors=max_colors
         )
 
         run_vtracer(
