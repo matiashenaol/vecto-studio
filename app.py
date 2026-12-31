@@ -10,7 +10,7 @@ import urllib.parse
 from collections import Counter
 from flask import Flask, request, jsonify, render_template, Response
 import vtracer
-from PIL import Image, ImageOps, ImageEnhance, ImageFilter
+from PIL import Image, ImageOps, ImageEnhance, ImageFilter, ImageChops
 
 try:
     import pillow_heif
@@ -97,9 +97,9 @@ def download_image_from_url(image_url, temp_dir, unique_id, max_bytes=10 * 1024 
 
 
 def preprocess_image(input_path, temp_dir, unique_id, max_dimension=1200,
-                     colormode='color', sketch_cleanup=False, ink_threshold=165,
-                     contrast_boost=1.0, remove_white_bg=False, smooth_photo=True,
-                     max_colors=None):
+                     colormode='color', sketch_cleanup=False, edge_sketch=False,
+                     ink_threshold=165, contrast_boost=1.0, remove_white_bg=False,
+                     smooth_photo=True, max_colors=None):
     """
     Normalizes orientation (EXIF), caps max dimension for fast serverless execution,
     applies gentle edge-preserving smoothing for clean vector shapes (eliminating
@@ -142,8 +142,25 @@ def preprocess_image(input_path, temp_dir, unique_id, max_dimension=1200,
         if contrast_boost != 1.0:
             img = ImageEnhance.Contrast(img).enhance(contrast_boost)
 
-        # Sketch / Line Art cleanup: turns notebook/paper photos into crisp black ink on pure white
-        if sketch_cleanup or colormode == 'binary':
+        # Tech-Pack Line Art / Sketch extraction (works on real garment photos AND paper drawings)
+        if edge_sketch:
+            gray = ImageOps.grayscale(img)
+            gray = gray.filter(ImageFilter.MedianFilter(size=3))
+            gray = gray.filter(ImageFilter.GaussianBlur(radius=1.4))
+            edges = gray.filter(ImageFilter.FIND_EDGES)
+            blur = gray.filter(ImageFilter.GaussianBlur(radius=4.0))
+            creases = ImageChops.subtract(blur, gray)
+            combined = ImageChops.lighter(edges, creases)
+            combined = ImageOps.autocontrast(combined, cutoff=1)
+            inv = ImageOps.invert(combined)
+            # Map ink_threshold (60..230) to line sensitivity (170..235)
+            line_cutoff = clamp(int(145 + (ink_threshold * 0.35)), 165, 238)
+            bw = inv.point(lambda p: 0 if p < line_cutoff else 255, mode='L')
+            # Clear 3px border artifact from FIND_EDGES
+            if bw.width > 10 and bw.height > 10:
+                bw = ImageOps.expand(ImageOps.crop(bw, 3), border=3, fill=255)
+            img = bw.convert('RGB')
+        elif sketch_cleanup or colormode == 'binary':
             gray = ImageOps.grayscale(img)
             gray = ImageOps.autocontrast(gray, cutoff=2)
             if sketch_cleanup:
@@ -362,6 +379,7 @@ def vectorize():
 
     remove_white_bg = request.form.get('remove_white_bg', 'false').lower() == 'true'
     sketch_cleanup = request.form.get('sketch_cleanup', 'false').lower() == 'true'
+    edge_sketch = request.form.get('edge_sketch', 'false').lower() == 'true'
     smooth_photo = request.form.get('smooth_photo', 'true').lower() == 'true'
     ink_threshold = clamp(int(request.form.get('ink_threshold', 165)), 40, 240)
     contrast_boost = clamp(float(request.form.get('contrast_boost', 1.0)), 0.5, 2.5)
@@ -392,6 +410,7 @@ def vectorize():
             max_dimension=max_dimension,
             colormode=colormode,
             sketch_cleanup=sketch_cleanup,
+            edge_sketch=edge_sketch,
             ink_threshold=ink_threshold,
             contrast_boost=contrast_boost,
             remove_white_bg=remove_white_bg,
