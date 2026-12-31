@@ -10,7 +10,7 @@ import urllib.parse
 from collections import Counter
 from flask import Flask, request, jsonify, render_template, Response
 import vtracer
-from PIL import Image, ImageOps, ImageEnhance
+from PIL import Image, ImageOps, ImageEnhance, ImageFilter
 
 try:
     import pillow_heif
@@ -96,12 +96,14 @@ def download_image_from_url(image_url, temp_dir, unique_id, max_bytes=10 * 1024 
     return out_path
 
 
-def preprocess_image(input_path, temp_dir, unique_id, max_dimension=1600,
+def preprocess_image(input_path, temp_dir, unique_id, max_dimension=1400,
                      colormode='color', sketch_cleanup=False, ink_threshold=165,
-                     contrast_boost=1.0, remove_white_bg=False):
+                     contrast_boost=1.0, remove_white_bg=False, smooth_photo=True):
     """
     Normalizes orientation (EXIF), caps max dimension for fast serverless execution,
-    and optionally applies sketch cleanup / contrast enhancement for fashion & graphic line art.
+    applies gentle edge-preserving smoothing for clean vector shapes (eliminating
+    photographic grain and specular white-hole artifacts), and optionally applies
+    sketch cleanup for fashion & graphic line art.
     Returns (processed_path, preview_base64_url, width, height).
     """
     with Image.open(input_path) as raw_img:
@@ -111,7 +113,6 @@ def preprocess_image(input_path, temp_dir, unique_id, max_dimension=1600,
         has_alpha = img.mode in ('RGBA', 'LA') or (img.mode == 'P' and 'transparency' in img.info)
         if has_alpha:
             img = img.convert('RGBA')
-            # Composite transparent areas onto white so vtracer traces cleanly
             white_bg = Image.new('RGBA', img.size, (255, 255, 255, 255))
             img = Image.alpha_composite(white_bg, img).convert('RGB')
         else:
@@ -125,7 +126,7 @@ def preprocess_image(input_path, temp_dir, unique_id, max_dimension=1600,
             img = img.resize(new_size, Image.Resampling.LANCZOS)
             w, h = img.size
 
-        # Save a clean preview of the normalized original BEFORE sketch thresholding
+        # Save a clean preview of the normalized original BEFORE filtering
         preview_path = os.path.join(temp_dir, f"{unique_id}_preview.jpg")
         img.save(preview_path, "JPEG", quality=88, optimize=True)
         with open(preview_path, "rb") as f:
@@ -145,12 +146,15 @@ def preprocess_image(input_path, temp_dir, unique_id, max_dimension=1600,
             gray = ImageOps.grayscale(img)
             gray = ImageOps.autocontrast(gray, cutoff=2)
             if sketch_cleanup:
-                # Binarize around ink_threshold so paper texture disappears completely
                 thresh = clamp(int(ink_threshold), 40, 240)
                 bw = gray.point(lambda p: 0 if p < thresh else 255, mode='L')
                 img = bw.convert('RGB')
             else:
                 img = gray.convert('RGB')
+        elif smooth_photo:
+            # Edge-preserving median filter removes leather/fabric/JPEG micro-noise
+            # so vtracer produces cohesive, clean vector regions instead of thousands of specks
+            img = img.filter(ImageFilter.MedianFilter(size=3))
 
         # Save lossless PNG for vtracer input
         processed_path = os.path.join(temp_dir, f"{unique_id}_proc.png")
@@ -227,12 +231,12 @@ def postprocess_svg(svg_content, width, height, remove_white_bg=False):
 def run_vtracer(processing_path, output_path, colormode, hierarchical, mode,
                 filter_speckle, color_precision, layer_difference,
                 corner_threshold, length_threshold, max_iterations,
-                splice_threshold, path_precision):
+                splice_threshold, path_precision, max_colors=None, simplify=None):
     """Compatible wrapper for both vtracer >= 1.0 (Config API) and vtracer 0.6.x."""
     if hasattr(vtracer, 'Config'):
         v1_mode = 'pixel' if mode == 'none' else mode
         v1_clustering = 'bw' if colormode == 'binary' else 'color-cluster'
-        cfg = vtracer.Config(
+        cfg_kwargs = dict(
             clustering=v1_clustering,
             hierarchical=hierarchical,
             mode=v1_mode,
@@ -246,6 +250,11 @@ def run_vtracer(processing_path, output_path, colormode, hierarchical, mode,
             path_precision=path_precision,
             optimize=1
         )
+        if colormode == 'color' and max_colors and max_colors > 0:
+            cfg_kwargs['max_colors'] = max_colors
+        if simplify and simplify > 0:
+            cfg_kwargs['simplify'] = simplify
+        cfg = vtracer.Config(**cfg_kwargs)
         cfg.convert_file(processing_path, output_path)
     else:
         vtracer.convert_image_to_svg_py(
@@ -324,18 +333,25 @@ def vectorize():
     if mode not in ('spline', 'polygon', 'none'):
         mode = 'spline'
 
-    filter_speckle = clamp(int(request.form.get('filter_speckle', 4)), 0, 32)
+    filter_speckle = clamp(int(request.form.get('filter_speckle', 6)), 0, 32)
     color_precision = clamp(int(request.form.get('color_precision', 6)), 1, 8)
-    layer_difference = clamp(int(request.form.get('layer_difference', 16)), 1, 64)
+    layer_difference = clamp(int(request.form.get('layer_difference', 24)), 1, 64)
     corner_threshold = clamp(int(request.form.get('corner_threshold', 60)), 10, 120)
     length_threshold = clamp(float(request.form.get('length_threshold', 4.0)), 1.0, 15.0)
     max_iterations = clamp(int(request.form.get('max_iterations', 10)), 1, 20)
     splice_threshold = clamp(int(request.form.get('splice_threshold', 45)), 10, 120)
-    path_precision = clamp(int(request.form.get('path_precision', 3)), 1, 8)
-    max_dimension = clamp(int(request.form.get('max_dimension', 1600)), 512, 2200)
+    path_precision = clamp(int(request.form.get('path_precision', 2)), 1, 8)
+    max_dimension = clamp(int(request.form.get('max_dimension', 1200)), 512, 2000)
+
+    raw_max_colors = int(request.form.get('max_colors', 24))
+    max_colors = clamp(raw_max_colors, 2, 64) if raw_max_colors > 0 else None
+
+    raw_simplify = float(request.form.get('simplify', 1.2))
+    simplify = clamp(raw_simplify, 0.0, 4.0) if raw_simplify > 0 else None
 
     remove_white_bg = request.form.get('remove_white_bg', 'false').lower() == 'true'
     sketch_cleanup = request.form.get('sketch_cleanup', 'false').lower() == 'true'
+    smooth_photo = request.form.get('smooth_photo', 'true').lower() == 'true'
     ink_threshold = clamp(int(request.form.get('ink_threshold', 165)), 40, 240)
     contrast_boost = clamp(float(request.form.get('contrast_boost', 1.0)), 0.5, 2.5)
 
@@ -361,7 +377,8 @@ def vectorize():
             sketch_cleanup=sketch_cleanup,
             ink_threshold=ink_threshold,
             contrast_boost=contrast_boost,
-            remove_white_bg=remove_white_bg
+            remove_white_bg=remove_white_bg,
+            smooth_photo=smooth_photo
         )
 
         run_vtracer(
@@ -377,7 +394,9 @@ def vectorize():
             length_threshold=length_threshold,
             max_iterations=max_iterations,
             splice_threshold=splice_threshold,
-            path_precision=path_precision
+            path_precision=path_precision,
+            max_colors=max_colors,
+            simplify=simplify
         )
 
         with open(output_path, 'r', encoding='utf-8') as svg_file:

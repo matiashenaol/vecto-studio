@@ -1230,6 +1230,17 @@
 
                         <div class="toggle-row">
                             <div class="toggle-info">
+                                <span class="toggle-title">Suavizado de foto</span>
+                                <span class="toggle-desc">Elimina grano y huecos en telas/cuero</span>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="smooth_photo" checked onchange="markDirty()">
+                                <span class="switch-track"></span>
+                            </label>
+                        </div>
+
+                        <div class="toggle-row">
+                            <div class="toggle-info">
                                 <span class="toggle-title">Fondo transparente</span>
                                 <span class="toggle-desc">Elimina el fondo blanco o papel</span>
                             </div>
@@ -1296,7 +1307,23 @@
                             <input type="range" id="path_precision" min="1" max="6" value="3" oninput="syncVal('val-precision', this.value); markDirty()">
                         </div>
 
+                        <div class="control-row">
+                            <div class="control-head">
+                                <span class="control-name">Simplificación de trazos</span>
+                                <span class="control-val" id="val-simplify">1.2 px</span>
+                            </div>
+                            <input type="range" id="simplify" min="0" max="3.0" step="0.2" value="1.2" oninput="syncVal('val-simplify', Number(this.value).toFixed(1) + ' px'); markDirty()">
+                        </div>
+
                         <div id="color-controls" style="display:flex; flex-direction:column; gap:12px;">
+                            <div class="control-row">
+                                <div class="control-head">
+                                    <span class="control-name">Cantidad de colores</span>
+                                    <span class="control-val" id="val-max-colors">20</span>
+                                </div>
+                                <input type="range" id="max_colors" min="4" max="48" step="2" value="20" oninput="syncVal('val-max-colors', this.value); markDirty()">
+                            </div>
+
                             <div class="control-row">
                                 <div class="control-head">
                                     <span class="control-name">Riqueza de color</span>
@@ -1308,9 +1335,9 @@
                             <div class="control-row">
                                 <div class="control-head">
                                     <span class="control-name">Agrupación de tonos</span>
-                                    <span class="control-val" id="val-layer-diff">16</span>
+                                    <span class="control-val" id="val-layer-diff">24</span>
                                 </div>
-                                <input type="range" id="layer_difference" min="4" max="48" value="16" oninput="syncVal('val-layer-diff', this.value); markDirty()">
+                                <input type="range" id="layer_difference" min="4" max="48" value="24" oninput="syncVal('val-layer-diff', this.value); markDirty()">
                             </div>
                         </div>
                     </div>
@@ -1341,9 +1368,9 @@
                         <div class="control-row">
                             <span class="control-name" style="font-size:12px;">Resolución de trabajo</span>
                             <select class="apple-select" id="max_dimension" onchange="markDirty()">
-                                <option value="1200">1200 px (Ultra rápido)</option>
-                                <option value="1600" selected>1600 px (Equilibrado)</option>
-                                <option value="2000">2000 px (Máximo detalle)</option>
+                                <option value="900">900 px (Ultra limpio y rápido)</option>
+                                <option value="1200" selected>1200 px (Equilibrado)</option>
+                                <option value="1600">1600 px (Máximo detalle)</option>
                             </select>
                         </div>
                         <div class="control-row">
@@ -1462,7 +1489,7 @@
 
                         <div class="split-divider" id="split-divider">
                             <div class="split-knob">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" transform="translate(-4,0)"/><polyline points="9 18 15 12 9 6" transform="translate(4,0)"/></svg>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 7 3 12 8 17"/><polyline points="16 7 21 12 16 17"/></svg>
                             </div>
                         </div>
                     </div>
@@ -1533,28 +1560,34 @@
         const PRESETS = {
             garment: {
                 colormode: 'color',
+                smooth_photo: true,
                 remove_white_bg: false,
                 sketch_cleanup: false,
                 ink_threshold: 165,
                 contrast_boost: 1.0,
-                filter_speckle: 4,
+                filter_speckle: 6,
                 corner_threshold: 60,
-                path_precision: 3,
+                path_precision: 2,
+                simplify: 1.2,
+                max_colors: 20,
                 color_precision: 6,
-                layer_difference: 16,
+                layer_difference: 24,
                 mode: 'spline',
                 hierarchical: 'stacked',
                 splice_threshold: 45
             },
             sketch: {
                 colormode: 'binary',
+                smooth_photo: false,
                 remove_white_bg: true,
                 sketch_cleanup: true,
                 ink_threshold: 175,
                 contrast_boost: 1.3,
                 filter_speckle: 4,
                 corner_threshold: 55,
-                path_precision: 3,
+                path_precision: 2,
+                simplify: 1.0,
+                max_colors: 8,
                 color_precision: 6,
                 layer_difference: 16,
                 mode: 'spline',
@@ -1563,28 +1596,34 @@
             },
             flat: {
                 colormode: 'color',
+                smooth_photo: true,
                 remove_white_bg: false,
                 sketch_cleanup: false,
                 ink_threshold: 165,
                 contrast_boost: 1.1,
-                filter_speckle: 8,
+                filter_speckle: 10,
                 corner_threshold: 65,
                 path_precision: 2,
+                simplify: 1.8,
+                max_colors: 10,
                 color_precision: 5,
-                layer_difference: 28,
+                layer_difference: 32,
                 mode: 'spline',
                 hierarchical: 'stacked',
                 splice_threshold: 55
             },
             logo: {
                 colormode: 'color',
+                smooth_photo: false,
                 remove_white_bg: true,
                 sketch_cleanup: false,
                 ink_threshold: 165,
                 contrast_boost: 1.1,
                 filter_speckle: 6,
                 corner_threshold: 45,
-                path_precision: 4,
+                path_precision: 3,
+                simplify: 0.8,
+                max_colors: 8,
                 color_precision: 5,
                 layer_difference: 24,
                 mode: 'spline',
@@ -1593,15 +1632,18 @@
             },
             detailed: {
                 colormode: 'color',
+                smooth_photo: true,
                 remove_white_bg: false,
                 sketch_cleanup: false,
                 ink_threshold: 165,
                 contrast_boost: 1.0,
-                filter_speckle: 2,
+                filter_speckle: 3,
                 corner_threshold: 50,
-                path_precision: 4,
-                color_precision: 8,
-                layer_difference: 10,
+                path_precision: 3,
+                simplify: 0.6,
+                max_colors: 40,
+                color_precision: 7,
+                layer_difference: 14,
                 mode: 'spline',
                 hierarchical: 'stacked',
                 splice_threshold: 40
@@ -1682,6 +1724,7 @@
             document.getElementById('cm-binary').classList.toggle('active', p.colormode === 'binary');
             document.getElementById('color-controls').style.display = p.colormode === 'color' ? 'flex' : 'none';
 
+            document.getElementById('smooth_photo').checked = p.smooth_photo;
             document.getElementById('remove_white_bg').checked = p.remove_white_bg;
             document.getElementById('sketch_cleanup').checked = p.sketch_cleanup;
             toggleSketchUI();
@@ -1700,6 +1743,12 @@
 
             document.getElementById('path_precision').value = p.path_precision;
             syncVal('val-precision', p.path_precision);
+
+            document.getElementById('simplify').value = p.simplify;
+            syncVal('val-simplify', Number(p.simplify).toFixed(1) + ' px');
+
+            document.getElementById('max_colors').value = p.max_colors;
+            syncVal('val-max-colors', p.max_colors);
 
             document.getElementById('color_precision').value = p.color_precision;
             syncVal('val-color-prec', p.color_precision);
@@ -2103,6 +2152,7 @@
                     formData.append('image_url', currentImageUrl);
                 }
                 formData.append('colormode', currentColorMode);
+                formData.append('smooth_photo', document.getElementById('smooth_photo').checked);
                 formData.append('remove_white_bg', document.getElementById('remove_white_bg').checked);
                 formData.append('sketch_cleanup', document.getElementById('sketch_cleanup').checked);
                 formData.append('ink_threshold', document.getElementById('ink_threshold').value);
@@ -2110,6 +2160,8 @@
                 formData.append('filter_speckle', document.getElementById('filter_speckle').value);
                 formData.append('corner_threshold', document.getElementById('corner_threshold').value);
                 formData.append('path_precision', document.getElementById('path_precision').value);
+                formData.append('simplify', document.getElementById('simplify').value);
+                formData.append('max_colors', document.getElementById('max_colors').value);
                 formData.append('color_precision', document.getElementById('color_precision').value);
                 formData.append('layer_difference', document.getElementById('layer_difference').value);
                 formData.append('mode', document.getElementById('mode').value);
