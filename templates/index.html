@@ -137,6 +137,16 @@
             border-radius: var(--radius-pill);
         }
 
+        .brand-dedication {
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--text-tertiary);
+            letter-spacing: -0.01em;
+            padding-left: 8px;
+            border-left: 1px solid var(--border-hairline);
+            white-space: nowrap;
+        }
+
         /* Segmented Control (macOS style) */
         .segmented {
             display: inline-flex;
@@ -174,23 +184,20 @@
         }
 
         .toolbar-center {
-            display: flex;
+            display: none;
             align-items: center;
             gap: 10px;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.25s var(--ease);
         }
 
         .toolbar-center.visible {
-            opacity: 1;
-            pointer-events: auto;
+            display: flex;
         }
 
         .toolbar-right {
             display: flex;
             align-items: center;
             gap: 8px;
+            flex-shrink: 0;
         }
 
         .icon-btn {
@@ -1093,11 +1100,43 @@
         /* Responsive */
         @media (max-width: 920px) {
             body { height: auto; min-height: 100vh; overflow: auto; }
+            header {
+                height: auto;
+                min-height: 54px;
+                padding: 10px 14px;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .brand { min-width: 0; }
+            .brand-badge { display: none; }
+            .brand-dedication {
+                font-size: 10.5px;
+                padding-left: 6px;
+            }
+            .toolbar-right {
+                margin-left: auto;
+            }
+            .toolbar-center.visible {
+                order: 3;
+                width: 100%;
+                justify-content: center;
+            }
+            .toolbar-center .segmented {
+                width: 100%;
+                justify-content: space-between;
+            }
+            .toolbar-center .segmented button {
+                flex: 1;
+                justify-content: center;
+                padding: 6px 6px;
+                font-size: 12px;
+            }
+            #new-file-btn .btn-label { display: none; }
+            #new-file-btn { padding: 7px 10px; }
             .studio { grid-template-columns: 1fr; overflow: visible; }
             .inspector { border-right: none; border-bottom: 1px solid var(--border-hairline); order: 2; }
             .canvas-stage { min-height: 62vh; order: 1; }
             .layer-original { max-width: 90vw; max-height: 52vh; }
-            .brand-badge, .toolbar-center .shortcut-hide { display: none; }
             .bottom-bar { height: auto; padding: 12px 16px; flex-wrap: wrap; }
         }
     </style>
@@ -1118,6 +1157,7 @@
             <div class="brand-text">
                 <span class="brand-name">Vecto</span>
                 <span class="brand-badge">Studio</span>
+                <span class="brand-dedication">Creado para Panelita</span>
             </div>
         </div>
 
@@ -1131,9 +1171,9 @@
         </div>
 
         <div class="toolbar-right">
-            <button type="button" class="btn btn-secondary" id="new-file-btn" style="display:none;" onclick="triggerFileInput()">
+            <button type="button" class="btn btn-secondary" id="new-file-btn" style="display:none;" onclick="triggerFileInput()" title="Subir nueva imagen">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                Nueva imagen
+                <span class="btn-label">Nueva imagen</span>
             </button>
             <button type="button" class="icon-btn" id="theme-toggle" onclick="toggleTheme()" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
                 <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -1363,12 +1403,17 @@
                     <div>
                         <h1 class="drop-title">Arrastra una prenda, boceto o ilustración</h1>
                         <p class="drop-subtitle" style="margin-top:8px;">
-                            Convierte fotografías, dibujos a mano o logotipos en vectores SVG editables listos para Illustrator, Figma y CLO3D. También puedes pegar con <strong>⌘V</strong>.
+                            Sube desde tu dispositivo, arrastra directo desde <strong>Google Imágenes</strong> o copia y pega con <strong>⌘V / Ctrl+V</strong>.
                         </p>
                     </div>
-                    <button type="button" class="btn btn-primary" style="padding:10px 22px; font-size:14px;">
-                        Seleccionar archivo
-                    </button>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+                        <button type="button" class="btn btn-primary" style="padding:10px 22px; font-size:14px;">
+                            Seleccionar archivo
+                        </button>
+                        <button type="button" class="btn btn-secondary" style="padding:10px 18px; font-size:14px;" onclick="event.stopPropagation(); pasteFromClipboardButton();">
+                            Pegar imagen
+                        </button>
+                    </div>
                     <div class="format-pills">
                         <span class="pill">JPG</span>
                         <span class="pill">PNG</span>
@@ -1468,6 +1513,8 @@
     <script>
         // ── State ──
         let currentFile = null;
+        let currentImageUrl = null;
+        let currentImageName = 'vecto_diseño';
         let currentSvg = "";
         let currentOriginalUrl = "";
         let currentStats = null;
@@ -1478,6 +1525,10 @@
         let panX = 0, panY = 0;
         let sessionHistory = [];
         let activeHistoryIdx = -1;
+
+        function hasActiveSource() {
+            return Boolean(currentFile || currentImageUrl);
+        }
 
         const PRESETS = {
             garment: {
@@ -1608,7 +1659,7 @@
         }
 
         function markDirty() {
-            if (currentFile) {
+            if (hasActiveSource()) {
                 document.getElementById('dirty-hint').classList.add('visible');
                 document.getElementById('apply-btn').disabled = false;
             }
@@ -1661,7 +1712,7 @@
             document.getElementById('splice_threshold').value = p.splice_threshold;
             syncVal('val-splice', p.splice_threshold + '°');
 
-            if (currentFile) {
+            if (hasActiveSource()) {
                 vectorizeImage();
             }
         }
@@ -1797,39 +1848,169 @@
         const canvasStage = document.getElementById('canvas-stage');
 
         ['dragenter', 'dragover'].forEach(ev => {
-            canvasStage.addEventListener(ev, (e) => {
+            window.addEventListener(ev, (e) => {
                 e.preventDefault();
                 dropZone.classList.add('dragover');
             });
         });
 
         ['dragleave', 'drop'].forEach(ev => {
-            canvasStage.addEventListener(ev, (e) => {
+            window.addEventListener(ev, (e) => {
                 e.preventDefault();
                 dropZone.classList.remove('dragover');
             });
         });
 
-        canvasStage.addEventListener('drop', (e) => {
-            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-                loadNewFile(e.dataTransfer.files[0]);
+        function extractImageUrlFromHtml(html) {
+            if (!html) return null;
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const img = doc.querySelector('img');
+            if (img && img.getAttribute('src')) {
+                return img.getAttribute('src');
             }
+            const a = doc.querySelector('a[href*="imgurl="]');
+            if (a) {
+                try {
+                    const u = new URL(a.getAttribute('href'));
+                    const imgurl = u.searchParams.get('imgurl');
+                    if (imgurl) return imgurl;
+                } catch {}
+            }
+            return null;
+        }
+
+        function unwrapGoogleImageUrl(rawUrl) {
+            if (!rawUrl) return null;
+            const cleaned = rawUrl.trim();
+            if (cleaned.startsWith('data:image/')) return cleaned;
+            try {
+                const u = new URL(cleaned);
+                if (u.hostname.includes('google.') && u.pathname.startsWith('/imgres')) {
+                    const real = u.searchParams.get('imgurl');
+                    if (real) return real;
+                }
+                if (u.protocol === 'http:' || u.protocol === 'https:') {
+                    return cleaned;
+                }
+            } catch {}
+            return null;
+        }
+
+        function dataUrlToFile(dataUrl, filename = 'imagen_web.png') {
+            const parts = dataUrl.split(',');
+            const mimeMatch = parts[0].match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+            const ext = mime.split('/')[1] ? mime.split('/')[1].replace('jpeg', 'jpg') : 'png';
+            const bstr = atob(parts[1]);
+            let n = bstr.length;
+            const u8 = new Uint8Array(n);
+            while (n--) u8[n] = bstr.charCodeAt(n);
+            return new File([u8], filename.replace(/\.[^.]+$/, '') + '.' + ext, { type: mime });
+        }
+
+        function handleExtractedUrl(rawUrl, sourceLabel) {
+            const resolved = unwrapGoogleImageUrl(rawUrl);
+            if (!resolved) return false;
+            if (resolved.startsWith('data:image/')) {
+                const f = dataUrlToFile(resolved, 'imagen_web.png');
+                showToast(sourceLabel);
+                loadNewFile(f);
+                return true;
+            }
+            showToast(sourceLabel);
+            loadNewImageUrl(resolved);
+            return true;
+        }
+
+        window.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            if (!dt) return;
+            if (dt.files && dt.files.length > 0) {
+                loadNewFile(dt.files[0]);
+                return;
+            }
+            const html = dt.getData('text/html');
+            const fromHtml = extractImageUrlFromHtml(html);
+            if (fromHtml && handleExtractedUrl(fromHtml, 'Imagen arrastrada desde la web')) {
+                return;
+            }
+            const uriList = (dt.getData('text/uri-list') || '').split('\n').find(l => l && !l.startsWith('#'));
+            if (uriList && handleExtractedUrl(uriList, 'Imagen arrastrada desde enlace')) {
+                return;
+            }
+            const plain = dt.getData('text/plain');
+            if (plain && handleExtractedUrl(plain, 'Imagen cargada desde URL')) {
+                return;
+            }
+            showToast('No se detectó una imagen válida al soltar');
         });
 
         window.addEventListener('paste', (e) => {
-            const items = e.clipboardData && e.clipboardData.items;
-            if (!items) return;
-            for (const item of items) {
-                if (item.type.startsWith('image/')) {
-                    const file = item.getAsFile();
-                    if (file) {
-                        loadNewFile(file);
-                        showToast('Imagen pegada desde el portapapeles');
-                        break;
+            if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+            const cd = e.clipboardData;
+            if (!cd) return;
+
+            if (cd.files && cd.files.length > 0) {
+                const imgFile = Array.from(cd.files).find(f => f.type.startsWith('image/'));
+                if (imgFile) {
+                    loadNewFile(imgFile);
+                    showToast('Imagen pegada desde el portapapeles');
+                    return;
+                }
+            }
+            if (cd.items) {
+                for (const item of cd.items) {
+                    if (item.type.startsWith('image/')) {
+                        const file = item.getAsFile();
+                        if (file) {
+                            loadNewFile(file);
+                            showToast('Imagen pegada desde el portapapeles');
+                            return;
+                        }
                     }
                 }
             }
+            const html = cd.getData('text/html');
+            const fromHtml = extractImageUrlFromHtml(html);
+            if (fromHtml && handleExtractedUrl(fromHtml, 'Imagen pegada desde la web')) {
+                return;
+            }
+            const plain = cd.getData('text/plain');
+            if (plain && handleExtractedUrl(plain, 'Imagen pegada desde enlace')) {
+                return;
+            }
         });
+
+        async function pasteFromClipboardButton() {
+            if (!navigator.clipboard) {
+                showToast('Usa ⌘V / Ctrl+V para pegar tu imagen');
+                return;
+            }
+            try {
+                if (navigator.clipboard.read) {
+                    const items = await navigator.clipboard.read();
+                    for (const item of items) {
+                        const imgType = item.types.find(t => t.startsWith('image/'));
+                        if (imgType) {
+                            const blob = await item.getType(imgType);
+                            const ext = imgType.split('/')[1] || 'png';
+                            loadNewFile(new File([blob], `pegado.${ext}`, { type: imgType }));
+                            showToast('Imagen pegada');
+                            return;
+                        }
+                    }
+                }
+                if (navigator.clipboard.readText) {
+                    const text = await navigator.clipboard.readText();
+                    if (text && handleExtractedUrl(text, 'Imagen pegada desde enlace')) {
+                        return;
+                    }
+                }
+                showToast('Copia una imagen primero y vuelve a intentar');
+            } catch {
+                showToast('Permite el acceso o presiona ⌘V / Ctrl+V');
+            }
+        }
 
         // Keyboard Shortcuts
         window.addEventListener('keydown', (e) => {
@@ -1887,21 +2068,40 @@
 
         function loadNewFile(file) {
             currentFile = file;
+            currentImageUrl = null;
+            currentImageName = file.name || 'vecto_diseño';
+            document.getElementById('apply-btn').disabled = false;
+            vectorizeImage(true);
+        }
+
+        function loadNewImageUrl(url) {
+            currentFile = null;
+            currentImageUrl = url;
+            try {
+                const seg = new URL(url).pathname.split('/').pop() || 'imagen_web';
+                currentImageName = decodeURIComponent(seg);
+            } catch {
+                currentImageName = 'imagen_web';
+            }
             document.getElementById('apply-btn').disabled = false;
             vectorizeImage(true);
         }
 
         async function vectorizeImage(isNewUpload = false) {
-            if (!currentFile) return;
+            if (!hasActiveSource()) return;
 
             const overlay = document.getElementById('loading-overlay');
             document.getElementById('loading-text').textContent = isNewUpload ? 'Analizando y vectorizando…' : 'Actualizando trazado…';
             overlay.classList.add('visible');
 
             try {
-                const uploadFile = await prepareFileForUpload(currentFile);
                 const formData = new FormData();
-                formData.append('file', uploadFile);
+                if (currentFile) {
+                    const uploadFile = await prepareFileForUpload(currentFile);
+                    formData.append('file', uploadFile);
+                } else if (currentImageUrl) {
+                    formData.append('image_url', currentImageUrl);
+                }
                 formData.append('colormode', currentColorMode);
                 formData.append('remove_white_bg', document.getElementById('remove_white_bg').checked);
                 formData.append('sketch_cleanup', document.getElementById('sketch_cleanup').checked);
@@ -1929,13 +2129,14 @@
                     throw new Error(data.error || 'No se pudo vectorizar la imagen.');
                 }
 
-                renderResult(data.svg, data.original_url, data.stats, currentFile.name);
+                renderResult(data.svg, data.original_url, data.stats, currentImageName);
                 clearDirty();
 
                 if (isNewUpload) {
                     addToHistory({
                         file: currentFile,
-                        name: currentFile.name,
+                        imageUrl: currentImageUrl,
+                        name: currentImageName,
                         svg: data.svg,
                         originalUrl: data.original_url,
                         stats: data.stats
@@ -2027,7 +2228,9 @@
                 div.innerHTML = `<img src="${item.originalUrl}" alt="">`;
                 div.onclick = () => {
                     activeHistoryIdx = idx;
-                    currentFile = item.file;
+                    currentFile = item.file || null;
+                    currentImageUrl = item.imageUrl || null;
+                    currentImageName = item.name || 'vecto_diseño';
                     renderResult(item.svg, item.originalUrl, item.stats, item.name);
                     renderHistory();
                 };
@@ -2037,8 +2240,8 @@
 
         // ── Export Actions ──
         function getBaseFilename() {
-            if (!currentFile || !currentFile.name) return 'vecto_diseño';
-            return currentFile.name.replace(/\.[^.]+$/, '') || 'vecto_diseño';
+            if (!currentImageName) return 'vecto_diseño';
+            return currentImageName.replace(/\.[^.]+$/, '') || 'vecto_diseño';
         }
 
         function downloadSVG() {

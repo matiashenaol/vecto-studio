@@ -1,8 +1,12 @@
 import os
 import re
 import uuid
+import socket
+import ipaddress
 import tempfile
 import base64
+import urllib.request
+import urllib.parse
 from collections import Counter
 from flask import Flask, request, jsonify, render_template, Response
 import vtracer
@@ -23,6 +27,73 @@ ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif', '.heic',
 
 def clamp(val, min_val, max_val):
     return max(min_val, min(val, max_val))
+
+
+def is_safe_public_url(url):
+    """Validates http/https URL and blocks loopback/private/link-local hosts (SSRF protection)."""
+    try:
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ('http', 'https') or not parsed.hostname:
+            return False
+        infos = socket.getaddrinfo(parsed.hostname, None)
+        for info in infos:
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def download_image_from_url(image_url, temp_dir, unique_id, max_bytes=10 * 1024 * 1024):
+    """Downloads a remote image safely into temp_dir and returns its local file path."""
+    # Handle Google Images redirect links (e.g. /imgres?imgurl=...)
+    parsed = urllib.parse.urlparse(image_url)
+    if 'google.' in (parsed.hostname or '') and parsed.path.startswith('/imgres'):
+        qs = urllib.parse.parse_qs(parsed.query)
+        if 'imgurl' in qs and qs['imgurl']:
+            image_url = qs['imgurl'][0]
+
+    if not is_safe_public_url(image_url):
+        raise ValueError('URL de imagen no permitida o inválida.')
+
+    req = urllib.request.Request(
+        image_url,
+        headers={
+            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+            'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+        }
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        chunks = []
+        total = 0
+        while True:
+            chunk = resp.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError('La imagen remota supera el límite de 10 MB.')
+            chunks.append(chunk)
+        raw_bytes = b''.join(chunks)
+
+    if not raw_bytes:
+        raise ValueError('No se recibieron datos de la imagen.')
+
+    # Save raw bytes and verify Pillow can decode it
+    out_path = os.path.join(temp_dir, f"{unique_id}_remote.img")
+    with open(out_path, 'wb') as f:
+        f.write(raw_bytes)
+    try:
+        with Image.open(out_path) as test_im:
+            test_im.verify()
+    except Exception:
+        try:
+            os.remove(out_path)
+        except OSError:
+            pass
+        raise ValueError('El enlace arrastrado o pegado no apunta a una imagen válida.')
+    return out_path
 
 
 def preprocess_image(input_path, temp_dir, unique_id, max_dimension=1600,
@@ -225,19 +296,20 @@ def health():
 
 @app.route('/vectorize', methods=['POST'])
 def vectorize():
-    if 'file' not in request.files:
-        return jsonify({'error': 'No se recibió ningún archivo.'}), 400
+    image_url = (request.form.get('image_url') or '').strip()
+    has_file = 'file' in request.files and bool(request.files['file'].filename)
 
-    file = request.files['file']
-    if not file.filename:
-        return jsonify({'error': 'El nombre del archivo está vacío.'}), 400
+    if not has_file and not image_url:
+        return jsonify({'error': 'No se recibió ningún archivo ni enlace de imagen.'}), 400
 
-    ext = os.path.splitext(file.filename)[1].lower()
-    if ext not in ALLOWED_EXTENSIONS:
-        return jsonify({'error': f'Formato no soportado ({ext}). Usa JPG, PNG, WebP o HEIC.'}), 400
-
-    if ext in ('.heic', '.heif') and not HEIF_SUPPORTED:
-        return jsonify({'error': 'El soporte HEIC no está disponible en este servidor. Convierte la imagen a JPG o PNG.'}), 400
+    ext = ''
+    if has_file:
+        file = request.files['file']
+        ext = os.path.splitext(file.filename)[1].lower()
+        if ext not in ALLOWED_EXTENSIONS:
+            return jsonify({'error': f'Formato no soportado ({ext}). Usa JPG, PNG, WebP o HEIC.'}), 400
+        if ext in ('.heic', '.heif') and not HEIF_SUPPORTED:
+            return jsonify({'error': 'El soporte HEIC no está disponible en este servidor. Convierte la imagen a JPG o PNG.'}), 400
 
     # Parse and sanitize parameters
     colormode = request.form.get('colormode', 'color')
@@ -269,12 +341,16 @@ def vectorize():
 
     temp_dir = tempfile.gettempdir()
     unique_id = str(uuid.uuid4())
-    input_path = os.path.join(temp_dir, f"{unique_id}{ext}")
+    input_path = None
     processed_path = None
     output_path = os.path.join(temp_dir, f"{unique_id}.svg")
 
     try:
-        file.save(input_path)
+        if has_file:
+            input_path = os.path.join(temp_dir, f"{unique_id}{ext}")
+            file.save(input_path)
+        else:
+            input_path = download_image_from_url(image_url, temp_dir, unique_id)
 
         processed_path, preview_url, w, h = preprocess_image(
             input_path=input_path,
