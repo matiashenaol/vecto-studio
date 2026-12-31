@@ -177,9 +177,9 @@ def run_vtracer(processing_path, output_path, colormode, hierarchical, mode,
         )
         cfg.convert_file(processing_path, output_path)
     else:
-        run_vtracer(
-            processing_path=processing_path,
-            output_path=output_path,
+        vtracer.convert_image_to_svg_py(
+            processing_path,
+            output_path,
             colormode=colormode,
             hierarchical=hierarchical,
             mode=mode,
@@ -288,9 +288,9 @@ def vectorize():
             remove_white_bg=remove_white_bg
         )
 
-        vtracer.convert_image_to_svg_py(
-            processed_path,
-            output_path,
+        run_vtracer(
+            processing_path=processed_path,
+            output_path=output_path,
             colormode=colormode,
             hierarchical=hierarchical,
             mode=mode,
