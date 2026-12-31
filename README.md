@@ -22,6 +22,8 @@
 ## 💡 ¿Qué es Vecto Studio?
 **Vecto Studio** es una aplicación web de vectorización profesional pensada para **diseñadores de moda, diseñadores gráficos e ilustradores**. Impulsada por **VTracer (Rust)** y una arquitectura serverless sin estado, convierte fotografías de prendas, bocetos en papel, ilustraciones y logotipos en **vectores SVG limpios y escalables**, listos para abrir directamente en **Adobe Illustrator, Figma, CLO3D, Inkscape o CorelDRAW**.
 
+🌐 **Demo en vivo:** [https://vecto-studio.vercel.app](https://vecto-studio.vercel.app)
+
 ---
 
 ## ✨ Funciones Principales

@@ -153,6 +153,47 @@ def postprocess_svg(svg_content, width, height, remove_white_bg=False):
     return svg_content, stats
 
 
+def run_vtracer(processing_path, output_path, colormode, hierarchical, mode,
+                filter_speckle, color_precision, layer_difference,
+                corner_threshold, length_threshold, max_iterations,
+                splice_threshold, path_precision):
+    """Compatible wrapper for both vtracer >= 1.0 (Config API) and vtracer 0.6.x."""
+    if hasattr(vtracer, 'Config'):
+        v1_mode = 'pixel' if mode == 'none' else mode
+        v1_clustering = 'bw' if colormode == 'binary' else 'color-cluster'
+        cfg = vtracer.Config(
+            clustering=v1_clustering,
+            hierarchical=hierarchical,
+            mode=v1_mode,
+            filter_speckle=filter_speckle,
+            color_precision=color_precision,
+            layer_difference=layer_difference,
+            corner_threshold=corner_threshold,
+            length_threshold=length_threshold,
+            max_iterations=max_iterations,
+            splice_threshold=splice_threshold,
+            path_precision=path_precision,
+            optimize=1
+        )
+        cfg.convert_file(processing_path, output_path)
+    else:
+        run_vtracer(
+            processing_path=processing_path,
+            output_path=output_path,
+            colormode=colormode,
+            hierarchical=hierarchical,
+            mode=mode,
+            filter_speckle=filter_speckle,
+            color_precision=color_precision,
+            layer_difference=layer_difference,
+            corner_threshold=corner_threshold,
+            length_threshold=length_threshold,
+            max_iterations=max_iterations,
+            splice_threshold=splice_threshold,
+            path_precision=path_precision
+        )
+
+
 @app.route('/')
 def index():
     return render_template('index.html')
