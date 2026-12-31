@@ -1361,8 +1361,8 @@
                         <div class="control-row">
                             <span class="control-name" style="font-size:12px;">Estructura de capas</span>
                             <select class="apple-select" id="hierarchical" onchange="markDirty()">
-                                <option value="stacked" selected>Apiladas (Sin huecos)</option>
-                                <option value="cutout">Recortadas (Sin superposición)</option>
+                                <option value="cutout" selected>Mosaico limpio (Sin huecos ni superposición)</option>
+                                <option value="stacked">Apiladas (Capas superpuestas)</option>
                             </select>
                         </div>
                         <div class="control-row">
@@ -1445,10 +1445,13 @@
                         <span class="pill">JPG</span>
                         <span class="pill">PNG</span>
                         <span class="pill">WebP</span>
-                        <span class="pill">HEIC (iPhone)</span>
+                        <span class="pill">HEIC</span>
+                        <span class="pill">GIF</span>
+                        <span class="pill">BMP</span>
+                        <span class="pill">TIFF</span>
                     </div>
                 </div>
-                <input type="file" id="file-input" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.bmp" onchange="handleFileSelect(event)">
+                <input type="file" id="file-input" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.bmp,.webp,.jfif" onchange="handleFileSelect(event)">
             </div>
 
             <!-- Active Artboard -->
@@ -1469,9 +1472,9 @@
                     </div>
 
                     <div class="float-pill" title="Zoom del lienzo">
-                        <button type="button" onclick="adjustZoom(-0.25)" aria-label="Alejar">−</button>
+                        <button type="button" onclick="adjustZoom(-0.15)" aria-label="Alejar">−</button>
                         <span class="zoom-label" id="zoom-label">100%</span>
-                        <button type="button" onclick="adjustZoom(0.25)" aria-label="Acercar">+</button>
+                        <button type="button" onclick="adjustZoom(0.15)" aria-label="Acercar">+</button>
                         <button type="button" onclick="resetZoom()" title="Ajustar (Atajo: 0)">Ajustar</button>
                     </div>
                 </div>
@@ -1565,15 +1568,15 @@
                 sketch_cleanup: false,
                 ink_threshold: 165,
                 contrast_boost: 1.0,
-                filter_speckle: 6,
+                filter_speckle: 5,
                 corner_threshold: 60,
                 path_precision: 2,
-                simplify: 1.2,
-                max_colors: 20,
+                simplify: 0.8,
+                max_colors: 24,
                 color_precision: 6,
-                layer_difference: 24,
+                layer_difference: 20,
                 mode: 'spline',
-                hierarchical: 'stacked',
+                hierarchical: 'cutout',
                 splice_threshold: 45
             },
             sketch: {
@@ -1586,7 +1589,7 @@
                 filter_speckle: 4,
                 corner_threshold: 55,
                 path_precision: 2,
-                simplify: 1.0,
+                simplify: 0.8,
                 max_colors: 8,
                 color_precision: 6,
                 layer_difference: 16,
@@ -1601,15 +1604,15 @@
                 sketch_cleanup: false,
                 ink_threshold: 165,
                 contrast_boost: 1.1,
-                filter_speckle: 10,
+                filter_speckle: 8,
                 corner_threshold: 65,
                 path_precision: 2,
-                simplify: 1.8,
-                max_colors: 10,
+                simplify: 1.4,
+                max_colors: 12,
                 color_precision: 5,
-                layer_difference: 32,
+                layer_difference: 28,
                 mode: 'spline',
-                hierarchical: 'stacked',
+                hierarchical: 'cutout',
                 splice_threshold: 55
             },
             logo: {
@@ -1622,7 +1625,7 @@
                 filter_speckle: 6,
                 corner_threshold: 45,
                 path_precision: 3,
-                simplify: 0.8,
+                simplify: 0.6,
                 max_colors: 8,
                 color_precision: 5,
                 layer_difference: 24,
@@ -1640,12 +1643,12 @@
                 filter_speckle: 3,
                 corner_threshold: 50,
                 path_precision: 3,
-                simplify: 0.6,
+                simplify: 0.5,
                 max_colors: 40,
                 color_precision: 7,
                 layer_difference: 14,
                 mode: 'spline',
-                hierarchical: 'stacked',
+                hierarchical: 'cutout',
                 splice_threshold: 40
             }
         };
@@ -1870,8 +1873,15 @@
         viewport.addEventListener('wheel', (e) => {
             if (!currentSvg) return;
             e.preventDefault();
-            const delta = e.deltaY < 0 ? 0.15 : -0.15;
-            adjustZoom(delta);
+            const sensitivity = e.ctrlKey ? 0.008 : 0.0018;
+            const clampedDelta = Math.max(-120, Math.min(120, e.deltaY));
+            const factor = Math.exp(-clampedDelta * sensitivity);
+            zoomLevel = Math.max(0.4, Math.min(5, zoomLevel * factor));
+            if (Math.abs(zoomLevel - 1) < 0.015) {
+                zoomLevel = 1;
+            }
+            if (zoomLevel <= 1) { panX = 0; panY = 0; }
+            applyTransform();
         }, { passive: false });
 
         viewport.addEventListener('mousedown', (e) => {

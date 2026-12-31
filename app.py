@@ -315,8 +315,6 @@ def vectorize():
     if has_file:
         file = request.files['file']
         ext = os.path.splitext(file.filename)[1].lower()
-        if ext not in ALLOWED_EXTENSIONS:
-            return jsonify({'error': f'Formato no soportado ({ext}). Usa JPG, PNG, WebP o HEIC.'}), 400
         if ext in ('.heic', '.heif') and not HEIF_SUPPORTED:
             return jsonify({'error': 'El soporte HEIC no está disponible en este servidor. Convierte la imagen a JPG o PNG.'}), 400
 
@@ -325,9 +323,9 @@ def vectorize():
     if colormode not in ('color', 'binary'):
         colormode = 'color'
 
-    hierarchical = request.form.get('hierarchical', 'stacked')
+    hierarchical = request.form.get('hierarchical', 'cutout')
     if hierarchical not in ('stacked', 'cutout'):
-        hierarchical = 'stacked'
+        hierarchical = 'cutout'
 
     mode = request.form.get('mode', 'spline')
     if mode not in ('spline', 'polygon', 'none'):
@@ -363,8 +361,14 @@ def vectorize():
 
     try:
         if has_file:
-            input_path = os.path.join(temp_dir, f"{unique_id}{ext}")
+            safe_ext = ext if (ext and len(ext) <= 8 and ext.startswith('.')) else '.img'
+            input_path = os.path.join(temp_dir, f"{unique_id}{safe_ext}")
             file.save(input_path)
+            try:
+                with Image.open(input_path) as test_im:
+                    test_im.verify()
+            except Exception:
+                return jsonify({'error': 'El archivo subido no es una imagen válida o el formato no es compatible.'}), 400
         else:
             input_path = download_image_from_url(image_url, temp_dir, unique_id)
 
